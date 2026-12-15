@@ -270,15 +270,21 @@ public static partial class Dashboard
     {
         var card = new CardModel { Key = "ram", Title = "Muisti (RAM)" };
         var mem = all.Where(h => h.HardwareType == HardwareType.Memory).ToList();
-        var sensors = mem.SelectMany(h => h.Sensors).Where(s => s.Value.HasValue).ToList();
+        // Fyysinen muisti (/ram) ja virtuaalimuisti (/vram) käyttävät samoja anturinimiä
+        // ("Memory Used" jne.), joten ne erotetaan laitteen tunnisteen perusteella.
+        // Vanhemmissa kirjastoversioissa virtuaalimuistin anturit ovat nimellä "Virtual Memory …".
+        var ram = mem.Where(h => h.Identifier.ToString() == "/ram").SelectMany(h => h.Sensors).Where(s => s.Value.HasValue).ToList();
+        var vram = mem.Where(h => h.Identifier.ToString() == "/vram").SelectMany(h => h.Sensors).Where(s => s.Value.HasValue).ToList();
+        var anyMem = mem.SelectMany(h => h.Sensors).Where(s => s.Value.HasValue).ToList();
 
-        ISensor? ByName(SensorType t, string name) => sensors.FirstOrDefault(s => s.SensorType == t && s.Name == name);
-        var used = ByName(SensorType.Data, "Memory Used");
-        var avail = ByName(SensorType.Data, "Memory Available");
-        var load = ByName(SensorType.Load, "Memory");
-        var vUsed = ByName(SensorType.Data, "Virtual Memory Used");
-        var vAvail = ByName(SensorType.Data, "Virtual Memory Available");
-        var vLoad = ByName(SensorType.Load, "Virtual Memory");
+        static ISensor? ByName(List<ISensor> list, SensorType t, params string[] names) =>
+            names.Select(n => list.FirstOrDefault(s => s.SensorType == t && s.Name == n)).FirstOrDefault(s => s != null);
+        var used = ByName(ram, SensorType.Data, "Memory Used");
+        var avail = ByName(ram, SensorType.Data, "Memory Available");
+        var load = ByName(ram, SensorType.Load, "Memory");
+        var vUsed = ByName(vram, SensorType.Data, "Memory Used") ?? ByName(anyMem, SensorType.Data, "Virtual Memory Used");
+        var vAvail = ByName(vram, SensorType.Data, "Memory Available") ?? ByName(anyMem, SensorType.Data, "Virtual Memory Available");
+        var vLoad = ByName(vram, SensorType.Load, "Memory") ?? ByName(anyMem, SensorType.Load, "Virtual Memory");
 
         float? total = used != null && avail != null ? used.Value + avail.Value : null;
         card.Heroes.Add(new Hero(total != null ? $"Käytössä / {total:0} GB" : "Käytössä",
