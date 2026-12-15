@@ -1,5 +1,9 @@
 # PC Monitor
 
+![PC Monitor](docs/screenshot.png)
+
+**[Lataa uusin versio](https://github.com/tommieemeli/pc_monitor/releases/latest)**
+
 Kevyt Windows-sovellus, joka näyttää yhdellä sivulla PC:n tärkeimmät anturit:
 
 - **Prosessori**: lämpötila, kuorma, teho, kellotaajuus, jännitteet (Vcore/SoC/VID)
