@@ -13,7 +13,8 @@ public sealed record Row(
     string Extra = "",
     float? Bar = null,
     Color? ValueColor = null,
-    string? Key = null)
+    string? Key = null,
+    Color? BarColor = null)
 {
     public static Row Header(string text) => new(RowKind.Header, text);
     public static Row Note(string text) => new(RowKind.Note, text);

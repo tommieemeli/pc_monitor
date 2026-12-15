@@ -79,7 +79,9 @@ public static partial class Dashboard
         foreach (var s in Of(cpu, SensorType.Voltage).Where(s => !s.Name.Contains('#')))
             card.Rows.Add(SensorRow(s, labels, withMinMax: true));
         var vids = Of(cpu, SensorType.Voltage).Where(s => s.Name.Contains('#')).Select(s => s.Value!.Value).ToList();
-        if (vids.Count > 0)
+        // VID on vain pyydetty jännite (Zen 4:llä usein epäluotettava) → näytetään vain jos Vcorea ei saada emolevyltä
+        bool hasVcore = card.Rows.Count > 1;
+        if (vids.Count > 0 && !hasVcore)
             card.Rows.Add(new Row(RowKind.Item, "Ytimien VID (keskim.)", $"{vids.Average():0.000} V", $"max {vids.Max():0.000} V"));
 
         card.Rows.Add(Row.Header("Lämpötilat"));
@@ -162,7 +164,7 @@ public static partial class Dashboard
         var sources = superIo.Concat(all.Where(h => h.HardwareType == HardwareType.EmbeddedController)).Concat(coolers).ToList();
 
         var fans = new List<FanInfo>();
-        int hiddenHeaders = 0;
+        var hiddenHeaders = new List<string>();
         foreach (var h in sources.Concat(gpus))
         {
             foreach (var f in Of(h, SensorType.Fan))
@@ -174,7 +176,7 @@ public static partial class Dashboard
                 // Emolevyn liittimet, joissa ei ole koskaan pyörinyt mitään, piilotetaan
                 if (h.HardwareType == HardwareType.SuperIO && custom == null && (f.Max ?? 0) < 1)
                 {
-                    hiddenHeaders++;
+                    hiddenHeaders.Add(f.Name.Replace("Fan ", ""));
                     continue;
                 }
                 bool pump = label.Contains("pump", StringComparison.OrdinalIgnoreCase)
@@ -224,9 +226,11 @@ public static partial class Dashboard
 
         if (fans.Count == 0)
             card.Rows.Add(Row.Note("Tuulettimia ei löytynyt – katso ilmoitus ikkunan yläosassa."));
-        if (hiddenHeaders > 0)
-            card.Rows.Add(Row.Note($"{hiddenHeaders} käyttämätöntä tuuletinliitintä piilotettu."));
-        card.Rows.Add(Row.Note("Palkki = ohjausarvo (PWM/DC %). Tila: auto = BIOS/laitteen oma käyrä."));
+        if (hiddenHeaders.Count > 0)
+            card.Rows.Add(Row.Note($"Ei rpm-signaalia: Fan {string.Join(", ", hiddenHeaders)} (tyhjä tai jakajan takana)"));
+        card.Rows.Add(Row.Note(fans.Any(f => f.Control?.Control?.ControlMode is ControlMode.Default or ControlMode.Software)
+            ? "Palkki = ohjausarvo (PWM/DC %). Tila: auto = BIOS/laitteen oma käyrä."
+            : "Palkki ja % = ohjausarvo (PWM/DC), jonka BIOSin tuuletinkäyrä asettaa."));
         return card;
     }
 
@@ -256,7 +260,8 @@ public static partial class Dashboard
         var value = f.Fan.Value!.Value;
         string text = value < 1 ? "pysähtynyt" : $"{value:0} rpm";
         var color = value < 1 ? Theme.Muted : f.IsPump ? Theme.Cool : Theme.Text;
-        return new Row(RowKind.Item, f.Label, text, extra, ControlFraction(f), color, f.Fan.Identifier.ToString());
+        return new Row(RowKind.Item, f.Label, text, extra, ControlFraction(f), color, f.Fan.Identifier.ToString(),
+            f.IsPump ? Theme.Cool : Theme.Accent);
     }
 
     // ───────────────────────────── RAM ─────────────────────────────
@@ -291,8 +296,8 @@ public static partial class Dashboard
         // Muistikampojen omat lämpöanturit (DDR5 ja osa DDR4:stä)
         card.Rows.Add(Row.Header("Muistikammat"));
         foreach (var h in mem)
-            foreach (var s in Of(h, SensorType.Temperature))
-                card.Rows.Add(TempRow(s, labels, 60, 75, h.Name));
+            foreach (var s in Of(h, SensorType.Temperature).Where(s => s.Name.StartsWith("DIMM") && Valid(s)))
+                card.Rows.Add(TempRow(s, labels, 60, 75)); // anturin nimi "DIMM #n" (SPD-nimi voi lukeutua sotkuisena)
 
         card.Rows.Add(Row.Header("Jännitteet"));
         foreach (var s in superIo.SelectMany(h => Of(h, SensorType.Voltage)).Where(s => RamVoltageName().IsMatch(s.Name)))

@@ -158,7 +158,8 @@ public sealed class MainForm : Form
         if (_order.Count == 0) return;
         float k = DeviceDpi / 96f;
         int gap = (int)(14 * k);
-        int width = _host.ClientSize.Width;
+        // Varataan aina tila pystyvierityspalkille, ettei vaakapalkki ilmesty sen tullessa näkyviin
+        int width = _host.Width - SystemInformation.VerticalScrollBarWidth;
         int cols = Math.Clamp((width - gap) / (int)(390 * k + gap), 1, 4);
         int colW = (width - gap * (cols + 1)) / cols;
         var heights = Enumerable.Repeat(gap, cols).ToArray();

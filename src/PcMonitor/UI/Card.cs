@@ -143,7 +143,7 @@ public sealed class Card : Control
                     {
                         int bw = Math.Min(Px(80), (right - x0) / 3);
                         if (r.Bar is float f)
-                            Bar(g, new Rectangle(right - bw, y + rh / 2 - Px(2), bw, Px(4)), f, r.ValueColor ?? Theme.Accent);
+                            Bar(g, new Rectangle(right - bw, y + rh / 2 - Px(2), bw, Px(4)), f, r.BarColor ?? r.ValueColor ?? Theme.Accent);
                         right -= bw + Px(10);
                     }
 

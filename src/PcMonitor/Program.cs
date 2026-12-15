@@ -17,6 +17,14 @@ static class Program
 
         bool admin = IsAdministrator();
 
+        // --dump <tiedosto.txt>: kirjoittaa kaikki laitteet ja anturit tekstitiedostoon (vianetsintä)
+        for (int i = 0; i < args.Length - 1; i++)
+            if (args[i] == "--dump")
+            {
+                Data.SensorService.Dump(args[i + 1], admin);
+                return;
+            }
+
         // Useimmat anturit (CPU-lämmöt, emolevyn tuulettimet ja jännitteet) vaativat
         // järjestelmänvalvojan oikeudet. Pyydetään korotus; jos käyttäjä kieltäytyy,
         // jatketaan rajoitetussa tilassa.
